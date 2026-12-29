@@ -198,7 +198,11 @@ public sealed class CallSession
     public void OnUpdated(CallInfo call)
     {
         _call = call;
-        var now = call.Participants.Where(p => p.SessionId != _me).ToDictionary(p => p.SessionId);
+        bool going = call.Status is CallStatus.Ringing or CallStatus.Active;
+        // Once a call is over the server lists everyone who took part, without devices
+        var now = going
+            ? call.Participants.Where(p => p.SessionId.Length > 0 && p.SessionId != _me).GroupBy(p => p.SessionId).ToDictionary(g => g.Key, g => g.First())
+            : [];
         foreach (var gone in _peers.Where(x => !now.ContainsKey(x)).ToList())
         {
             _peers.Remove(gone);
