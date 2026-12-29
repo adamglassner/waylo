@@ -1,0 +1,22 @@
+[Unit]
+Description=RingHawk Server (chats and calls for RingHawk)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=ringhawk
+Group=ringhawk
+WorkingDirectory=/opt/ringhawk-server
+ExecStart=/opt/ringhawk-server/RingHawkServer
+Environment=RH_DATA=/var/lib/ringhawk-server
+Environment=RH_PORT=8590
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/lib/ringhawk-server
+
+[Install]
+WantedBy=multi-user.target
