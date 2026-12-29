@@ -1,4 +1,4 @@
-Your own sync server for RingHawk: keeps your tasks and lists the same on every PC you use, with an account for each person and a web panel to run it. Data is end-to-end encrypted: devices lock it with your password before sending, so the server can't read it. See [server/README.md](https://github.com/adamglassner/waylo/blob/main/server/README.md) for setup.
+RingHawk Server: the server RingHawk connects to. Accounts for your family and friends, contacts and presence, end-to-end encrypted chats with photos and files, voice and video calls (one-on-one, group and scheduled meetings), voicemail, and a web panel to run it. The server can't read messages or files, and call audio and video go straight between devices. See [server/README.md](https://github.com/adamglassner/waylo/blob/main/server/README.md) for setup.
 
 **Downloads**
 
@@ -9,6 +9,8 @@ Your own sync server for RingHawk: keeps your tasks and lists the same on every 
 
 Then open `http://<server>:8590` to create the admin account, and make an invite for each person (or turn on open sign-up).
 
-**What's new in 1.0.0**
+**What's new in 0.1.0**
 
-- First release. Accounts with invites or open sign-up, end-to-end encrypted sync of tasks and lists, recovery keys, a web panel (overview, users, devices, invites, settings, logs, backup, stop and restart), Windows service, Linux systemd service and Docker image for x64 and ARM64. Needs RingHawk 1.2.0 or later.
+- First release, for RingHawk 0.2.0. Accounts with invites or open sign-up and recovery keys; contacts with requests, favorites, search and blocking; presence (available, away, busy, invisible, in a call) and status messages; profile pictures; end-to-end encrypted one-on-one and group chats with photos and files (up to 100 MB), replies, reactions, edits, deletes, typing and read receipts; voice and video call ringing and WebRTC signaling for calls of up to 8 people; meetings with codes; voicemail when a one-on-one call isn't answered; call history.
+- Web panel: overview (online now, calls now, calls and messages today, shared files), users, devices, invites, settings (sign-up, STUN and TURN servers for calls, backup), logs, stop and restart.
+- Windows service, Linux systemd service and Docker image for x64 and ARM64.

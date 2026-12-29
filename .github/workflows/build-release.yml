@@ -84,7 +84,7 @@ jobs:
           $codes = 1..2 | ForEach-Object { (Invoke-RestMethod http://localhost:8590/admin/api/invites -Method Post -WebSession $s -Headers $h -ContentType 'application/json' -Body '{"uses":1,"days":1}').code }
           "invites=$($codes -join ',')" >> $env:GITHUB_OUTPUT
 
-      - name: Self-test (every page in both themes, then signed in: contacts, E2E chat, photo, voicemail, meeting, a call in WebView2)
+      - name: 'Self-test (every page in both themes, then signed in: contacts, E2E chat, photo, voicemail, meeting, a call in WebView2)'
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'selftest.txt'

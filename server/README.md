@@ -1,15 +1,15 @@
 # RingHawk Server
 
-Your own sync server for RingHawk. It keeps your tasks and lists the same on every PC you use, with an account for
-each person, and a web panel to start, stop and watch it.
+The server RingHawk connects to: accounts for your family and friends, contacts and presence, end-to-end
+encrypted chats with photos and files, voice and video calls (one-on-one, group and scheduled meetings) and
+voicemail, plus a web panel to start, stop and watch it.
 
-- **End-to-end encrypted.** Each device encrypts your tasks with a key made from your password before sending it.
-  The server stores locked records and can't read your tasks, lists or notes. Not even the person who runs the
-  server can.
-- **Optional.** RingHawk works on its own with everything saved on the PC. Turning sync on doesn't move your data
-  off the PC: each device keeps a full copy and syncs when the server can be reached.
+- **End-to-end encrypted.** Messages, photos, files, voicemail and group names are locked on the device with
+  keys only the people in the chat have. The server stores locked data and can't read it. Not even the person who
+  runs the server can.
+- **Calls go between devices.** The server rings people and passes the WebRTC connection messages along; the audio
+  and video itself goes straight between devices (encrypted by WebRTC), or through a TURN relay if you set one up.
 - **Small.** One program with a SQLite database. Runs on a Windows PC, a Linux box, a Raspberry Pi, a NAS or a VPS.
-- **Ready for more.** The same server will sync the RingHawk mobile app when it arrives.
 
 ## Install
 
@@ -48,8 +48,8 @@ Unzip **RingHawkServer-<version>-win-x64.zip** and double-click `Start-RingHawk-
 
 ## Uninstall
 
-Uninstalling keeps the server's data (every account and everything synced) unless you choose to delete it, so a
-reinstall picks up where it left off. Phones and PCs always keep their own copy.
+Uninstalling keeps the server's data (every account, chat and file) unless you choose to delete it, so a
+reinstall picks up where it left off.
 
 - **Windows installer:** Start Menu → **Uninstall RingHawk Server**, Settings → Apps, or **Get server →
   Uninstall** in the Bytehawk Studio Launcher. It asks whether to delete the data too (default: keep it).
@@ -65,24 +65,33 @@ reinstall picks up where it left off. Phones and PCs always keep their own copy.
 ## First run
 
 Open `http://<server>:8590` in a browser. The first visit asks you to create the **admin** account for the web
-panel (this is separate from the RingHawk accounts people sync with).
+panel (this is separate from the RingHawk accounts people chat with).
 
 Then, from the panel:
 
 1. **Invites** → create an invite code for each person, or turn on **Open sign-up** in **Settings**.
-2. On the first PC: RingHawk → **Sync & devices** (in the sidebar) → enter the server address, choose
-   **Create an account**, and save the recovery key it shows.
-3. On your other PCs: **Sync & devices** → the same server address, **Sign in** with that account.
+2. Each person opens RingHawk, types the server address, chooses **Create an account** (with their invite code)
+   and saves the recovery key it shows.
+3. People add each other on the **Contacts** page. Once a request is accepted they can chat and call.
 
-The panel's **Overview** shows the address to type on your devices, whether syncing is running, requests over the
-last hour, users, devices and recent activity. **Stop** pauses syncing (devices keep their data and catch up later),
-**Restart** restarts the server. **Users** lets you turn accounts off, sign out their devices, or erase what's
-synced. **Logs** has the activity log and the server's own log. **Settings → Backup** downloads a copy of the
-database.
+The panel's **Overview** shows the address to type in the app, who's online, calls going on now, calls and
+messages today, shared files and recent activity. **Stop** pauses the server for the apps (they reconnect later),
+**Restart** restarts it. **Users** lets you turn accounts off, sign out their devices, or erase an account.
+**Logs** has the activity log and the server's own log. **Settings → Backup** downloads a copy of the database,
+and **Settings → Calls** sets the STUN and TURN servers calls use.
+
+## Calls across the internet (TURN)
+
+On the same home network, calls connect directly. Between different networks most calls still connect directly
+using STUN (the server hands out `stun:stun.l.google.com:19302` by default). Some networks (strict firewalls,
+mobile carriers) block that; then a call needs a **TURN relay**. RingHawk Server doesn't include one: run
+[coturn](https://github.com/coturn/coturn) (or use a hosted TURN service) and enter its address
+(`turn:turn.example.com:3478`), username and password in **Settings → Calls**. The relay only ever sees encrypted
+audio and video.
 
 ## Reaching it from outside your home
 
-The apps talk plain HTTP on your home network. To sync from anywhere, put the server behind HTTPS: a reverse proxy
+The apps talk plain HTTP on your home network. To use RingHawk from anywhere, put the server behind HTTPS: a reverse proxy
 (Caddy, nginx, Traefik), a tunnel (Tailscale, Cloudflare Tunnel), or built-in HTTPS with your own certificate:
 
 | Setting | Environment variable | Default |
@@ -99,18 +108,19 @@ The same settings can go in `appsettings.json` under `"RingHawk"` (`Port`, `Data
 ## Forgotten passwords
 
 - **A RingHawk account:** use **Forgot your password?** in the app with the recovery key saved when the account
-  was made. The server can't reset it: without the password or the recovery key, the data can't be unlocked. The
-  admin can still erase the account's synced data so it can start over from a device that has it.
+  was made. The server can't reset it: without the password or the recovery key, the account's messages can't be
+  unlocked. The admin can still erase the account so the person can start a new one.
 - **The web panel admin:** stop the server, start it once with `RH_ADMIN_USERNAME` and `RH_ADMIN_PASSWORD` set to a
   new admin, and sign in with that.
 
 ## How it works
 
-See [PROTOCOL.md](PROTOCOL.md) for the API and the encryption. In short: records (tasks and lists) are sealed one by
-one with AES-256-GCM on the device and sent with a timestamp. The
-server gives each change a sequence number; devices send what changed and fetch everything after the last number
-they saw. When two devices change the same record, the newest change wins. Deletes are kept as markers so every
-device sees them. Files (for attachments later) are sealed the same way.
+See [PROTOCOL.md](PROTOCOL.md) for the API and the encryption. In short: each account has an identity key pair
+(P-256); its private half is locked with the account's data key, which is locked with the password. Each chat has
+its own AES-256 key, boxed separately for every member's identity key, and replaced whenever someone joins or
+leaves. Messages, files and titles are sealed with AES-256-GCM before they leave the device. A WebSocket
+(`/api/v1/live`) brings new messages, typing, read receipts, presence, contact requests, ringing calls and the WebRTC
+connection messages as they happen.
 
 ## Building
 

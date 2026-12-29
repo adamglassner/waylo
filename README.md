@@ -6,21 +6,21 @@
 
 By Bytehawk Studio. Windows first.
 
-> **Early preview (0.1.1).** This is the app's shell: the sidebar, the Chats preview from the mockup
-> (with made-up sample people and messages), Settings and light/dark mode all work. Every other section is a
-> "coming soon" page describing what it will do. Calling and chatting aren't built yet.
+RingHawk connects to a **[RingHawk Server](server/README.md)** that you or your family run (on a PC, a Raspberry Pi,
+a NAS or in Docker). Messages, photos, files, voicemail and group names are **end-to-end encrypted**: the server
+can't read them. Calls go straight between devices, encrypted by WebRTC.
 
-| Section | Status |
+| Section | What it does |
 |---|---|
-| **Chats** | Preview with sample conversations: chat list, an open conversation, call buttons and the message box |
-| Calls | Coming soon (voice and video calls, recent and missed calls) |
-| Contacts | Coming soon (available, away, busy and offline status, favorites, invites) |
-| Meetings | Coming soon (group video calls now or scheduled, with a link to join) |
-| Voicemail | Coming soon (voice and video messages when you miss a call) |
-| Settings | Light, dark or match Windows works now. Account, audio and video, notifications and sounds, and privacy are coming soon |
+| **Chats** | One-on-one and group chats with photos (paste or drag them in), files, emoji, replies, reactions, editing, deleting for everyone, typing indicators, read receipts and safety numbers to verify encryption |
+| **Calls** | Voice and video calls, group calls up to 8 people, screen sharing, switching to video mid-call, mute, hold, raise hand, reactions, in-call chat, and your call history with call back |
+| **Contacts** | Contact requests, available / away / busy / offline status with status messages, favorites, search, block |
+| **Meetings** | Meet now or schedule a group video call, codes to join, reminders 5 minutes before |
+| **Voicemail** | When a one-on-one call isn't answered, the caller can leave a voice or video message; play, call back, save, delete. Written versions (transcripts) and your own greeting are coming soon |
+| **Settings** | Your name, picture, password and devices; privacy (who can call you, read receipts, being findable, blocked people); notifications and sounds, Do Not Disturb; camera and microphone test; light, dark or match Windows |
 
-Each coming-soon page lists its planned features. They are defined in
-[`Models/ModuleCatalog.cs`](src/RingHawk.Desktop/Models/ModuleCatalog.cs).
+RingHawk keeps running by the clock when you close the window, so calls and messages still come in (right-click
+its icon to quit). Calls use the Microsoft Edge WebView2 Runtime, which comes with Windows 11 and most Windows 10 PCs.
 
 ## Download
 
@@ -32,7 +32,8 @@ which downloads the newest release, installs it and keeps it up to date. Or get 
   uninstaller. Installs just for you by default (no administrator prompt).
 - **`RingHawk-<version>-win-x64.zip`**: portable. Unzip anywhere and run `RingHawk.exe`.
 
-Neither needs .NET installed. Settings are saved in `%AppData%\RingHawk\`.
+Neither needs .NET installed. Settings and the saved sign-in are kept in `%AppData%\RingHawk\` (the key that
+unlocks your messages is protected by Windows for your Windows account only).
 
 ## Releasing a new version
 
@@ -41,7 +42,9 @@ Change `<Version>` in `src/RingHawk.Desktop/RingHawk.Desktop.csproj` (for exampl
 then, on a Windows machine:
 
 1. builds the single-file exe, the portable zip and the installer,
-2. runs the self-test (`RingHawk.exe --self-test result.txt`): every page in light and dark, plus navigation checks,
+2. runs the self-test (`RingHawk.exe --self-test result.txt`): every page in light and dark and navigation, then,
+   against a RingHawk Server started for the run, signs up, accepts a contact request, sends and reads encrypted
+   messages, a photo and a voicemail, schedules a meeting, answers a call in the call window, and signs out,
 3. silently installs the Setup .exe to a custom folder (the way the launcher does), starts it, and uninstalls it,
 4. takes light/dark screenshots (attached to the run as artifacts),
 5. publishes GitHub Release `v<version>` with the Setup .exe and the zip.
@@ -66,30 +69,27 @@ and `--self-test <file>` runs the checks above and exits with the number of fail
 
 ```
 src/RingHawk.Desktop/
-  App.xaml(.cs)          app startup + light/dark theme switching
-  MainWindow.xaml(.cs)   Hawkline sidebar, top bar, page host, status bar, toast
-  Assets/                app icon (.ico + .png)
+  App.xaml(.cs)          startup, light/dark theme, Do Not Disturb, quit
+  MainWindow.xaml(.cs)   Hawkline sidebar with counts, top bar (search, status, new call, notifications), pages
+  Views/                 SignInView, ChatsView (+ ConversationPane), CallsView, ContactsView, MeetingsView,
+                         VoicemailView, SettingsView, SearchView, CallWindow (WebView2), IncomingCallWindow,
+                         MediaPlayerWindow, Dialog, PeoplePicker
+  Services/              RingClient (the signed-in account and live events), CallManager, Notifier (tray icon,
+                         notifications), Sounds, Files, Ui helpers, settings, self-test
+  Web/                   the calling engine (call.html/js/css, WebRTC) and the message player
+  Assets/                app icon and RingHawk's sounds (tools/sounds makes them)
   Themes/                Light.xaml, Dark.xaml (colors), Controls.xaml (styles)
-  Models/                ModuleCatalog.cs — every section, its planned features
-  Views/                 ChatsView (sample-conversation preview), ComingSoonView, SettingsView
-  Services/              settings, Windows theme detection, toast helper, self-test
-installer/RingHawk.iss      Inno Setup script (+ wizard images)
+server/                  RingHawk Server, RingHawk.Core (protocol and encryption, shared with the app), tests
+installer/RingHawk.iss   Inno Setup script (+ wizard images)
 build.ps1                exe + portable zip + installer
-.github/workflows/       CI: build, self-test, installer test, screenshots, release
-assets/                  the RingHawk logo (ringhawk.svg) and PNG exports
-tools/make_icon.py       regenerates the icon from assets/ringhawk.svg (Python + Pillow + rsvg-convert)
-tools/make_wizard_images.py  regenerates the installer wizard images
+tools/call-test/         runs the calling engine in Chrome with fake cameras to test calls (Playwright)
 ```
-
-To add a coming-soon section, add an entry to `Models/ModuleCatalog.cs`.
-To build a section for real, give it its own view in `Views/`, set `IsComingSoon = false` and show that view
-from `MainWindow.Show`.
 
 ## Design
 
 RingHawk uses Bytehawk Studio's **Hawkline** style (the navy left sidebar from Guardrail EHS and WillowWallet) with
-RingHawk blue (`#1A6FD1`). The Chats page follows the RingHawk mockup's Chats screen; the mockup's video call and voice
-call screens are the plan for Calls and Meetings.
+RingHawk blue (`#1A6FD1`). Chats and the call window follow the RingHawk mockup's chat, video call and voice call
+screens.
 
 The logo is a white phone handset with two ring waves on a blue tile. (RingHawk was called Waylo in 0.1.0.)
 
