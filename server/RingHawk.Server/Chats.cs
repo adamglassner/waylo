@@ -216,7 +216,7 @@ public sealed class Chats(Db db, ServerConfig config, LiveHub live, People peopl
         return new MessagesResponse(list, more);
     }
 
-    private const string MessageColumns = "conversation_id, seq, id, (SELECT username FROM users WHERE id = m.sender_id), epoch, kind, payload, sent_at, edited_at, deleted";
+    private const string MessageColumns = "m.conversation_id, m.seq, m.id, (SELECT username FROM users WHERE id = m.sender_id), m.epoch, m.kind, m.payload, m.sent_at, m.edited_at, m.deleted";
 
     private static MessageEnvelope Envelope(SqliteDataReader r, SqliteConnection _) => new(r.GetString(0), r.GetInt64(1), r.GetString(2),
         r.IsDBNull(3) ? "" : r.GetString(3), r.GetInt32(4), r.GetString(5), r.IsDBNull(6) ? null : r.GetString(6), Db.Date(r, 7)!.Value, Db.Date(r, 8), r.GetInt64(9) != 0);
