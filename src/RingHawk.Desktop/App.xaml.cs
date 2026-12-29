@@ -35,6 +35,8 @@ public partial class App : Application
         {
             if (e.Args[i] == "--self-test") SelfTest.OutputFile = e.Args[i + 1];
             if (e.Args[i] == "--page") StartPage = e.Args[i + 1].ToLowerInvariant();
+            if (e.Args[i] == "--test-server") SelfTest.Server = e.Args[i + 1];
+            if (e.Args[i] == "--test-invites") SelfTest.Invites = e.Args[i + 1].Split(',', StringSplitOptions.RemoveEmptyEntries);
         }
 
         Settings = AppSettings.Load();

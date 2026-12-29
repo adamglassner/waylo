@@ -65,12 +65,31 @@ jobs:
             exit 1
           }
 
-      - name: Self-test (every page in both themes, navigation, built-in sounds and call page)
+      - name: Start a RingHawk Server for the signed-in checks
+        id: srv
+        shell: pwsh
+        run: |
+          dotnet build server/RingHawk.Server/RingHawk.Server.csproj -c Release -v q -nologo
+          $data = Join-Path $env:RUNNER_TEMP 'rh-server-data'
+          New-Item -ItemType Directory -Force $data | Out-Null
+          $env:RH_DATA = $data; $env:RH_PORT = '8590'; $env:RH_ADMIN_USERNAME = 'ciadmin'; $env:RH_ADMIN_PASSWORD = 'ci-admin-password-1'
+          $dll = Get-ChildItem server/RingHawk.Server/bin/Release -Recurse -Filter RingHawkServer.dll | Select-Object -First 1
+          Start-Process dotnet -ArgumentList "`"$($dll.FullName)`"" -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'server.log') -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'server.err')
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) { try { Invoke-RestMethod http://localhost:8590/api/v1/info | Out-Null; $ok = $true; break } catch { Start-Sleep 1 } }
+          if (-not $ok) { Get-Content (Join-Path $env:RUNNER_TEMP 'server.err') -ErrorAction SilentlyContinue; throw 'Server did not start' }
+          $s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+          $h = @{ 'X-RingHawk' = 'admin' }
+          Invoke-RestMethod http://localhost:8590/admin/api/login -Method Post -WebSession $s -Headers $h -ContentType 'application/json' -Body '{"username":"ciadmin","password":"ci-admin-password-1"}' | Out-Null
+          $codes = 1..2 | ForEach-Object { (Invoke-RestMethod http://localhost:8590/admin/api/invites -Method Post -WebSession $s -Headers $h -ContentType 'application/json' -Body '{"uses":1,"days":1}').code }
+          "invites=$($codes -join ',')" >> $env:GITHUB_OUTPUT
+
+      - name: Self-test (every page in both themes, then signed in: contacts, E2E chat, photo, voicemail, meeting, a call in WebView2)
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'selftest.txt'
-          $p = Start-Process dist/RingHawk.exe -ArgumentList '--self-test', "`"$out`"" -PassThru
-          if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; throw 'Self-test timed out' }
+          $p = Start-Process dist/RingHawk.exe -ArgumentList '--self-test', "`"$out`"", '--test-server', 'http://localhost:8590', '--test-invites', '${{ steps.srv.outputs.invites }}' -PassThru
+          if (-not $p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force; throw 'Self-test timed out' }
           if (Test-Path $out) { Get-Content $out | Tee-Object -Variable lines | Write-Host } else { $lines = @('(no output file)') }
           "## Self-test`n``````n$($lines -join "`n")`n``````" >> $env:GITHUB_STEP_SUMMARY
           foreach ($l in $lines | Where-Object { $_ -like 'FAIL*' }) { Write-Host "::error::$(($l -replace '%','%25') -replace '\r?\n',' ')" }

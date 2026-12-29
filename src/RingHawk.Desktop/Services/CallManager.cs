@@ -26,6 +26,8 @@ public static class CallManager
     }
 
     public static bool InAnyCall => Sessions.Count > 0;
+    /// <summary>How many times a call page has loaded and said it's ready (checked by the self-test).</summary>
+    public static int PagesReady { get; internal set; }
     public static bool IsInCall(string conversationId) => Sessions.Values.Any(s => s.Conv.Id == conversationId);
 
     /// <summary>Calls a conversation (one person or a group). For a meeting, pass its id: meetings don't ring.</summary>
@@ -248,6 +250,7 @@ public sealed class CallSession
             switch (type)
             {
                 case "ready":
+                    CallManager.PagesReady++;
                     Init();
                     break;
                 case "signal":
