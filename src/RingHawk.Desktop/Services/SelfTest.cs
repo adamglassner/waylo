@@ -2,6 +2,7 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Threading;
+using System.Windows.Controls;
 using RingHawk.Models;
 
 namespace RingHawk.Services;
@@ -60,17 +61,45 @@ public static class SelfTest
                 Check($"[{theme}] {module.Title} is selected in the sidebar",
                     module.IsSelected && ModuleCatalog.Sidebar.Count(m => m.IsSelected) == 1);
             }
-            await Step($"[{theme}] Page: Settings", window.ShowSettings);
+            await Step($"[{theme}] Page: Settings", () => window.ShowSettings());
             Check($"[{theme}] Settings clears the sidebar selection", ModuleCatalog.Sidebar.All(m => !m.IsSelected));
             await Step($"[{theme}] Toast", () => window.ShowToast("Self-test toast"));
         }
 
-        Check("Every section except Chats is marked coming soon",
-            ModuleCatalog.Sidebar.All(m => m.IsComingSoon == (m.Key != ModuleCatalog.Home.Key)));
+        Check("Nothing in the sidebar is marked coming soon", ModuleCatalog.Sidebar.All(m => !m.IsComingSoon));
         Check("Chats, Calls, Contacts, Meetings and Voicemail are in the sidebar, in that order",
             ModuleCatalog.Sidebar.Select(m => m.Key).SequenceEqual(new[] { "chats", "calls", "contacts", "meetings", "voicemail" }));
-        Check("Every coming-soon section lists planned features",
-            ModuleCatalog.Sidebar.Where(m => m.IsComingSoon).All(m => m.Features.Length > 0 && m.Description.Length > 0));
+        Check("The sign-in page shows while signed out", window.SignInVisible);
+        Check("Sounds are built in", new[] { Sounds.Ringtone, Sounds.Outgoing, Sounds.Message, Sounds.EndCall }
+            .All(n => typeof(SelfTest).Assembly.GetManifestResourceStream($"RingHawk.Sounds.{n}.wav") != null));
+        Check("The calling page is built in", typeof(SelfTest).Assembly.GetManifestResourceNames().Contains("RingHawk.Web.call.js")
+            && typeof(SelfTest).Assembly.GetManifestResourceNames().Contains("RingHawk.Web.call.html"));
+        await Step("Calling page files are written out", () =>
+        {
+            string folder = Views.CallWindow.WebFolder();
+            if (!File.Exists(Path.Combine(folder, "call.html")) || !File.Exists(Path.Combine(folder, "player.html"))) throw new FileNotFoundException("call.html or player.html");
+        });
+        await Step("Dialogs build", () =>
+        {
+            var d = new Views.Dialog("Self-test") { Body = Views.Dialog.Message("Hello") };
+            d.AddButton("OK", isDefault: true, result: true);
+            d.Measure(new Size(600, 400));
+        });
+        await Step("Picture resize", () =>
+        {
+            var bmp = System.Windows.Media.Imaging.BitmapSource.Create(4, 2, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, new byte[4 * 2 * 4], 16);
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+            using var ms = new MemoryStream();
+            enc.Save(ms);
+            if (Views.SettingsView.SquarePng(ms.ToArray(), 16).Length == 0) throw new InvalidOperationException("empty");
+        });
+        foreach (var t in new[] { AppTheme.Light, AppTheme.Dark })
+        {
+            App.ApplyTheme(t);
+            await Step($"[{t}] Search page", () => window.ShowSearchForTest("hawk"));
+            await Step($"[{t}] Sign-in page", () => window.ShowSignInForTest());
+        }
         Check("Section keys are unique",
             ModuleCatalog.Sidebar.Select(m => m.Key).Distinct().Count() == ModuleCatalog.Sidebar.Count);
         Check("Version is set", App.VersionText != "0.0.0", App.VersionText);

@@ -4,6 +4,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- Only for the notification-area icon (NotifyIcon) -->
+    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
@@ -14,7 +16,7 @@
     <Authors>Bytehawk Studio</Authors>
     <Description>Video calls, voice calls and chat with your family and friends.</Description>
     <!-- Releasing: change this and push to main. CI builds, tests and publishes GitHub Release v<Version>. -->
-    <Version>0.1.1</Version>
+    <Version>0.2.0</Version>
     <Copyright>© 2026 Bytehawk Studio</Copyright>
     <!-- Lets the project at least restore/compile on non-Windows machines; the app itself is Windows-only. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
@@ -28,8 +30,26 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- WPF and Windows Forms both have Application, Button, Color…: keep WPF's names unqualified -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\server\RingHawk.Core\RingHawk.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2849.39" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Resource Include="Assets\ringhawk.ico" />
     <Resource Include="Assets\ringhawk.png" />
+    <!-- RingHawk's own sounds (tools/sounds) and the calling engine page (Web/), written out at runtime -->
+    <EmbeddedResource Include="Assets\Sounds\*.wav" LogicalName="RingHawk.Sounds.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Web\*.*" LogicalName="RingHawk.Web.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

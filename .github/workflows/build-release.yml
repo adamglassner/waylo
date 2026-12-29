@@ -6,7 +6,7 @@ name: Build, test and release
 #   The Bytehawk Studio Launcher reads this repo's latest release to install and update RingHawk.
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     tags: ['v*.*.*']
   pull_request:
   workflow_dispatch:
@@ -65,7 +65,7 @@ jobs:
             exit 1
           }
 
-      - name: Self-test (every page in both themes, navigation)
+      - name: Self-test (every page in both themes, navigation, built-in sounds and call page)
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'selftest.txt'
@@ -140,7 +140,7 @@ jobs:
           make_latest: true
           name: RingHawk ${{ steps.ver.outputs.version }}
           body: |
-            RingHawk ${{ steps.ver.outputs.version }} for Windows 10/11 (x64). Early preview: every section is in place and marked coming soon.
+            RingHawk ${{ steps.ver.outputs.version }} for Windows 10/11 (x64): end-to-end encrypted chat, voice and video calls, group calls, meetings and voicemail with your family and friends. Needs a RingHawk Server (see the server-v releases).
 
             - **RingHawk-${{ steps.ver.outputs.version }}-Setup.exe**: installer (Start Menu + optional desktop shortcut, uninstaller). Installs for just you by default, no administrator needed.
             - **RingHawk-${{ steps.ver.outputs.version }}-win-x64.zip**: portable. Unzip and run `RingHawk.exe`. No install or .NET needed.

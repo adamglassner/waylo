@@ -115,6 +115,7 @@ public static class MessagingApi
         calls.MapGet("/ice", (Calls c, HttpContext http) => { User(http); return c.IceServers(); });
         calls.MapGet("/{id}", (string id, Calls c, HttpContext http) => c.Get(User(http), id));
         calls.MapPost("/{id}/join", (string id, Calls c, HttpContext http) => c.Join(User(http), id));
+        calls.MapPost("/{id}/ring", (string id, Calls c, HttpContext http) => c.Ring(User(http), id));
         calls.MapPost("/{id}/decline", (string id, Calls c, HttpContext http) =>
         {
             c.Decline(User(http), id);

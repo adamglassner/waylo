@@ -97,6 +97,8 @@ public sealed partial class SyncApiClient
 
     public Task<JoinCallResponse> StartCallAsync(StartCallRequest r, CancellationToken ct = default) => Post<JoinCallResponse>("api/v1/calls", r, ct);
     public Task<JoinCallResponse> JoinCallAsync(string callId, CancellationToken ct = default) => Post<JoinCallResponse>($"api/v1/calls/{Esc(callId)}/join", new { }, ct);
+    /// <summary>Rings people in the call's conversation who aren't in the call (just added, or who missed it).</summary>
+    public Task<CallInfo> RingAsync(string callId, CancellationToken ct = default) => Post<CallInfo>($"api/v1/calls/{Esc(callId)}/ring", new { }, ct);
     public Task DeclineCallAsync(string callId, CancellationToken ct = default) => Post<JsonElement>($"api/v1/calls/{Esc(callId)}/decline", new { }, ct);
     public Task LeaveCallAsync(string callId, CancellationToken ct = default) => Post<JsonElement>($"api/v1/calls/{Esc(callId)}/leave", new { }, ct);
     public Task<CallInfo> CallAsync(string callId, CancellationToken ct = default) => Get<CallInfo>($"api/v1/calls/{Esc(callId)}", ct);

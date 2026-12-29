@@ -343,6 +343,35 @@ public class MessagingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task People_added_to_a_group_during_a_call_can_be_rung()
+    {
+        await Befriend(_alice, _bob);
+        await Befriend(_alice, _carol);
+        await _alice.Connect(_s);
+        await _bob.Connect(_s);
+        await _carol.Connect(_s);
+        var group = await _alice.Keys.CreateAsync(ConversationKind.Group, [await _alice.Api.UserAsync("bob")], "Cousins");
+        var started = await _alice.Api.StartCallAsync(new StartCallRequest(group.Id, false, null));
+        await _bob.WaitFor(LiveTypes.CallRing);
+        await _bob.Api.JoinCallAsync(started.Call.Id);
+
+        // Carol isn't in the group yet: she can't join, and ringing doesn't reach her
+        await Assert.ThrowsAsync<SyncApiException>(() => _carol.Api.JoinCallAsync(started.Call.Id));
+        // Only people in the call can ring
+        var outsider = await Assert.ThrowsAsync<SyncApiException>(() => _carol.Api.RingAsync(started.Call.Id));
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, outsider.Status);
+
+        await _alice.Keys.ChangeMembersAsync(group, [await _alice.Api.UserAsync("carol")], null);
+        _carol.Clear();
+        await _alice.Api.RingAsync(started.Call.Id);
+        var ring = await _carol.WaitFor(LiveTypes.CallRing);
+        Assert.Equal(started.Call.Id, ring["call"]!["id"]!.GetValue<string>());
+        var joined = await _carol.Api.JoinCallAsync(started.Call.Id);
+        Assert.Equal(3, joined.Call.Participants.Count);
+        Assert.Single((await _carol.Api.CallLogAsync()).Calls);
+    }
+
+    [Fact]
     public async Task Unanswered_calls_are_missed_then_voicemail_is_left()
     {
         var ring = Calls.RingTime;

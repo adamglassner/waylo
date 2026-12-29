@@ -15,6 +15,29 @@ public sealed class AppSettings
 {
     public string Theme { get; set; } = AppTheme.System;
 
+    // Notifications and sounds
+    public bool DoNotDisturb { get; set; }
+    public bool MessageSounds { get; set; } = true;
+    public bool CallSounds { get; set; } = true;
+    public bool DesktopNotifications { get; set; } = true;
+    public bool CloseToTray { get; set; } = true;
+    public bool StartMinimizedHint { get; set; } = true;
+
+    // Calls
+    public string? Camera { get; set; }
+    public string? Microphone { get; set; }
+    public string? Speaker { get; set; }
+    public bool NoiseSuppression { get; set; } = true;
+    public bool StartMuted { get; set; }
+    public bool StartCameraOff { get; set; }
+
+    /// <summary>Missed calls before this were looked at on the Calls page (for the sidebar count).</summary>
+    public DateTime MissedCallsSeen { get; set; }
+
+    /// <summary>The server address typed last time, filled in on the sign-in page.</summary>
+    public string LastServer { get; set; } = "";
+    public string LastUsername { get; set; } = "";
+
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "RingHawk", "settings.json");

@@ -31,23 +31,21 @@
 
                 <!-- Bottom: account, theme, settings -->
                 <StackPanel DockPanel.Dock="Bottom">
-                    <Border Background="{DynamicResource Brush.SidebarCard}" CornerRadius="12" Padding="12" Margin="0,10,0,10"
-                            ToolTip="RingHawk accounts and sign-in are coming soon.">
-                        <DockPanel>
-                            <Grid DockPanel.Dock="Left" Width="36" Height="36" Margin="0,0,10,0" VerticalAlignment="Top">
-                                <Ellipse Fill="{DynamicResource Brush.SidebarSelected}" />
-                                <TextBlock Text="&#xE77B;" Style="{StaticResource Icon}" FontSize="15" HorizontalAlignment="Center"
-                                           Foreground="{DynamicResource Brush.SidebarMuted}" />
-                                <Ellipse Width="11" Height="11" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-1,-1"
-                                         Fill="{DynamicResource Brush.Offline}" Stroke="{DynamicResource Brush.SidebarCard}" StrokeThickness="2" />
-                            </Grid>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="Not signed in" FontWeight="SemiBold" Foreground="{DynamicResource Brush.SidebarText}" />
-                                <TextBlock Text="Accounts are coming soon" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource Brush.SidebarLabel}" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Border>
+                    <Button x:Name="AccountCard" Style="{StaticResource BaseButton}" Margin="0,10,0,10" Padding="0" HorizontalContentAlignment="Stretch"
+                            Click="AccountCard_Click" AutomationProperties.Name="Your account and status" ToolTip="Your status and account">
+                        <Border Background="{DynamicResource Brush.SidebarCard}" CornerRadius="12" Padding="12">
+                            <DockPanel>
+                                <ContentControl x:Name="AccountAvatar" DockPanel.Dock="Left" Width="36" Height="36" Margin="0,0,10,0" Focusable="False" />
+                                <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" Style="{StaticResource Icon}" FontSize="10" Foreground="{DynamicResource Brush.SidebarLabel}" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="AccountName" Text="Not signed in" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource Brush.SidebarText}" />
+                                    <TextBlock x:Name="AccountStatus" Text="" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource Brush.SidebarLabel}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </Button>
                     <Button x:Name="ThemeButton" Style="{StaticResource SidebarButton}" Click="Theme_Click">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock x:Name="ThemeGlyph" Style="{StaticResource Icon}" FontSize="16" Width="30" />
@@ -97,64 +95,61 @@
                     BorderThickness="0,0,0,1" Padding="24,10">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Background="{DynamicResource Brush.SurfaceAlt}" CornerRadius="14" Padding="12,5" Margin="0,0,10,0"
-                                VerticalAlignment="Center"
-                                ToolTip="Signing in and showing your status (available, away, busy) is coming soon.">
+                        <Border x:Name="ConnPill" Background="{DynamicResource Brush.SurfaceAlt}" CornerRadius="14" Padding="12,5" Margin="0,0,10,0"
+                                VerticalAlignment="Center">
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="8" Height="8" Fill="{DynamicResource Brush.Offline}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                <TextBlock Text="Offline: sign-in coming soon" FontSize="12.5" FontWeight="SemiBold"
+                                <Ellipse x:Name="ConnDot" Width="8" Height="8" Fill="{DynamicResource Brush.Offline}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                <TextBlock x:Name="ConnText" Text="Offline" FontSize="12.5" FontWeight="SemiBold"
                                            Foreground="{DynamicResource Brush.TextMuted}" />
                             </StackPanel>
                         </Border>
-                        <Button Style="{StaticResource IconButton}" Click="Soon_Click" Tag="Video calls"
-                                ToolTip="Start a video call" AutomationProperties.Name="Start a video call">
+                        <Button x:Name="DndButton" Style="{StaticResource IconButton}" Click="Dnd_Click"
+                                ToolTip="Do Not Disturb" AutomationProperties.Name="Do Not Disturb">
+                            <TextBlock x:Name="DndGlyph" Text="&#xE708;" Style="{StaticResource Icon}" FontSize="16" />
+                        </Button>
+                        <Button x:Name="NewCallButton" Style="{StaticResource IconButton}" Click="NewCall_Click"
+                                ToolTip="Start a call" AutomationProperties.Name="Start a call">
                             <TextBlock Text="&#xE714;" Style="{StaticResource Icon}" FontSize="16" />
                         </Button>
-                        <Button Style="{StaticResource IconButton}" Click="Soon_Click" Tag="Notifications"
+                        <Button x:Name="BellButton" Style="{StaticResource IconButton}" Click="Bell_Click"
                                 ToolTip="Notifications" AutomationProperties.Name="Notifications">
-                            <TextBlock Text="&#xEA8F;" Style="{StaticResource Icon}" FontSize="16" />
-                        </Button>
-                        <Button Style="{StaticResource BaseButton}" Width="36" Height="36" MinHeight="0" Padding="0" Margin="8,0,0,0"
-                                Click="Soon_Click" Tag="RingHawk accounts"
-                                ToolTip="Account" AutomationProperties.Name="Account">
                             <Grid>
-                                <Ellipse Fill="{DynamicResource Brush.Accent}" />
-                                <TextBlock Text="&#xE77B;" Style="{StaticResource Icon}" FontSize="15"
-                                           HorizontalAlignment="Center" Foreground="{DynamicResource Brush.AccentText}" />
+                                <TextBlock Text="&#xEA8F;" Style="{StaticResource Icon}" FontSize="16" />
+                                <Ellipse x:Name="BellDot" Width="8" Height="8" Fill="{DynamicResource Brush.Busy}" HorizontalAlignment="Right"
+                                         VerticalAlignment="Top" Margin="0,-3,-4,0" Visibility="Collapsed" />
                             </Grid>
                         </Button>
+                        <Button x:Name="TopAvatar" Style="{StaticResource BaseButton}" Width="36" Height="36" MinHeight="0" Padding="0" Margin="8,0,0,0"
+                                Click="AccountCard_Click" ToolTip="Account" AutomationProperties.Name="Account" />
                     </StackPanel>
                     <Grid MaxWidth="440" HorizontalAlignment="Left" Width="440">
                         <Border Background="{DynamicResource Brush.Search}" CornerRadius="6" />
-                        <TextBox Padding="34,9,10,9" IsReadOnly="True" Text="Search people and messages" Cursor="Arrow"
-                                 Background="Transparent" BorderThickness="0"
-                                 Foreground="{DynamicResource Brush.TextMuted}"
-                                 AutomationProperties.Name="Search people and messages"
-                                 PreviewMouseLeftButtonDown="Search_Click" />
+                        <TextBox x:Name="SearchBox" Style="{StaticResource BareInput}" Padding="34,9,10,9" Tag="Search people and messages"
+                                 AutomationProperties.Name="Search people and messages" KeyDown="Search_KeyDown" />
                         <TextBlock Text="&#xE721;" Style="{StaticResource Icon}" Margin="12,0,0,0" HorizontalAlignment="Left"
                                    Foreground="{DynamicResource Brush.TextMuted}" IsHitTestVisible="False" />
                     </Grid>
                 </DockPanel>
             </Border>
 
-            <ScrollViewer x:Name="PageScroller" Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled" Padding="32,26,32,30">
-                <ContentControl x:Name="PageHost" Focusable="False" />
-            </ScrollViewer>
+            <!-- Each page handles its own scrolling (Chats keeps its message box at the bottom) -->
+            <ContentControl x:Name="PageHost" Grid.Row="1" Focusable="False" />
 
             <!-- Status bar -->
             <Border Grid.Row="2" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}"
                     BorderThickness="0,1,0,0" Padding="18,6">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}" FontSize="11.5"
-                               Text="Voice calls, video calls and chat: coming soon" />
+                    <TextBlock x:Name="ServerText" DockPanel.Dock="Right" Style="{StaticResource Muted}" FontSize="11.5" />
                     <TextBlock x:Name="StatusText" Style="{StaticResource Muted}" FontSize="11.5" />
                 </DockPanel>
             </Border>
 
+        </Grid>
+        <!-- Sign in / create account (covers the whole window while signed out) -->
+        <ContentControl x:Name="SignInHost" Grid.ColumnSpan="2" Focusable="False" Visibility="Collapsed" />
             <!-- Toast -->
-            <Border x:Name="Toast" Grid.RowSpan="3" Visibility="Collapsed"
-                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,30,48"
+            <Border x:Name="Toast" Grid.ColumnSpan="2" Panel.ZIndex="10" Visibility="Collapsed"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,30,40"
                     Background="{DynamicResource Brush.ToastBg}" CornerRadius="8" Padding="16,12" MaxWidth="440">
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.25" />
@@ -165,6 +160,5 @@
                     <TextBlock x:Name="ToastText" Foreground="{DynamicResource Brush.ToastText}" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
-        </Grid>
     </Grid>
 </Window>

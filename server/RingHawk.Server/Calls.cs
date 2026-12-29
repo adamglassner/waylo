@@ -145,6 +145,40 @@ public sealed class Calls
         Finish(call);
     }
 
+    /// <summary>
+    /// Rings everyone in the call's conversation who isn't in the call yet: people just added to the group,
+    /// or someone who missed the first ring. Only someone in the call can do this.
+    /// </summary>
+    public CallInfo Ring(SessionUser me, string callId)
+    {
+        var call = Find(callId) ?? throw new ApiProblem(404, "not_found", "That call has ended.");
+        if (!_chats.IsMember(call.ConversationId, me.UserId)) throw new ApiProblem(404, "not_found", "That call has ended.");
+        List<long> ring;
+        List<long> added;
+        lock (call)
+        {
+            if (!call.Participants.ContainsKey(me.SessionId)) throw new ApiProblem(403, "not_in_call", "Join the call first.");
+            if (call.Status is not (CallStatus.Ringing or CallStatus.Active)) throw new ApiProblem(410, "ended", "That call has ended.");
+            var now = _chats.MemberIds(call.ConversationId);
+            added = now.Where(x => !call.Members.Contains(x)).ToList();
+            call.Members.AddRange(added);
+            call.Members.RemoveAll(x => !now.Contains(x));
+            var inCall = call.Participants.Values.Select(p => p.UserId).ToHashSet();
+            ring = call.Members.Where(x => !inCall.Contains(x) && !_people.EitherBlocked(x, me.UserId)).ToList();
+            foreach (long u in ring) call.Declined.Remove(u);
+        }
+        if (added.Count > 0)
+        {
+            using var c = _db.Open();
+            foreach (long u in added)
+                Db.Exec(c, "INSERT OR IGNORE INTO call_log(call_id, user_id, joined) VALUES($id, $u, 0)", new { id = call.Id, u });
+        }
+        var info = Info(call);
+        _live.ToUsers(ring, LiveTypes.CallRing, new { call = info });
+        _live.ToUsers(call.Members, LiveTypes.CallUpdate, new { call = info });
+        return info;
+    }
+
     public JoinCallResponse Join(SessionUser me, string callId)
     {
         var call = Find(callId) ?? throw new ApiProblem(404, "not_found", "That call has ended.");

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RingHawk player</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0f1b2d; color: #fff; font: 14px "Segoe UI", system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+  video { max-width: 100%; max-height: calc(100% - 70px); border-radius: 10px; background: #000; }
+  video.audio { height: 54px; width: min(480px, 90%); background: transparent; }
+  .title { font-weight: 600; opacity: .9; }
+  .err { color: #ffb4b4; }
+</style>
+</head>
+<body>
+  <div class="title" id="title"></div>
+  <video id="v" controls autoplay playsinline></video>
+<script>
+  'use strict';
+  const q = new URLSearchParams(location.search);
+  const v = document.getElementById('v');
+  document.getElementById('title').textContent = q.get('title') || '';
+  if (q.get('audio') === '1') v.classList.add('audio');
+  v.src = q.get('src');
+  v.onerror = () => {
+    const t = document.getElementById('title');
+    t.textContent = "This message can't be played here. Right-click it in the chat to save it.";
+    t.className = 'err';
+  };
+</script>
+</body>
+</html>

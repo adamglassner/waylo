@@ -56,7 +56,35 @@ public partial class App : Application
                 Current.Dispatcher.Invoke(() => ApplyTheme(AppTheme.System));
         };
 
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
         base.OnStartup(e);
+        Files.CleanTemp();
+        Notifier.Start();
+        CallManager.Start();
+        Views.MeetingReminders.Start();
+    }
+
+    /// <summary>Quits for real (the window's close button only hides RingHawk to the notification area).</summary>
+    public static void Quit()
+    {
+        IsQuitting = true;
+        CallManager.HangUpAll();
+        Notifier.Stop();
+        Sounds.StopAll();
+        Current.Shutdown(0);
+    }
+
+    public static bool IsQuitting { get; private set; }
+
+    public static event Action? DoNotDisturbChanged;
+
+    public static void SetDoNotDisturb(bool on)
+    {
+        Settings.DoNotDisturb = on;
+        Settings.Save();
+        if (on) Sounds.Stop(Sounds.Ringtone);
+        DoNotDisturbChanged?.Invoke();
+        Toaster.Show(on ? "Do Not Disturb is on. No sounds or pop-ups; calls go to voicemail." : "Do Not Disturb is off.");
     }
 
     /// <summary>Apply "System", "Light" or "Dark".</summary>
