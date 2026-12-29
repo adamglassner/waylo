@@ -156,3 +156,4 @@ body.mode-devices, body.mode-devices html { background: transparent; }
 body.voice-only #grid { display: none; }
 body.voice-only #voice { display: flex !important; }
 @media (max-width: 720px) { #side { position: absolute; right: 0; top: 60px; bottom: 90px; z-index: 10; } .tile.self.mini { width: 150px; height: 100px; } }
+body.mode-voicemail #quality, body.mode-voicemail #layoutBtn, body.mode-voicemail .pill.secure { display: none !important; }

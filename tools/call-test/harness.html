@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>RingHawk call engine test</title>
+  <link rel="icon" href="data:,">
+  <style>
+    body { margin: 0; background: #222; display: grid; gap: 4px; grid-template-columns: repeat(var(--cols, 2), 1fr); height: 100vh; }
+    iframe { width: 100%; height: 100%; border: 0; }
+  </style>
+</head>
+<body>
+  <!--
+    Stands in for the RingHawk app and server: loads call.html once per person and passes messages between them
+    the way the app (WebView2 postMessage) and the server (signal relay) do. Used by run-call-test.mjs.
+    ?people=2&video=1&mode=call|voicemail|devices
+  -->
+  <script>
+    const q = new URLSearchParams(location.search);
+    const n = +(q.get('people') || 2), video = q.get('video') !== '0', mode = q.get('mode') || 'call';
+    document.body.style.setProperty('--cols', String(Math.min(n, 3)));
+    const names = ['alice', 'bob', 'carol', 'dan'];
+    const people = names.slice(0, n).map((u, i) => ({ sessionId: 's' + (i + 1) + 'x', username: u, displayName: u[0].toUpperCase() + u.slice(1) }));
+    const frames = [];
+    window.received = []; // everything the pages sent to the "app"
+    const joined = [];
+
+    function post(i, m) { frames[i].contentWindow.postMessage({ toCall: true, m }, '*'); }
+
+    window.addEventListener('message', (e) => {
+      if (!e.data || !e.data.fromCall) return;
+      const i = frames.findIndex((f) => f.contentWindow === e.source);
+      const m = e.data.m;
+      window.received.push({ from: i, ...m });
+      if (m.type === 'ready') {
+        const me = people[i];
+        if (mode !== 'call') {
+          post(i, { type: 'init', mode, me, callee: people[1 - i] || people[0], video, title: 'Test', prefs: {} });
+          return;
+        }
+        // Like the server: the newcomer learns who's already there; everyone already there hears about the newcomer
+        post(i, { type: 'init', me, call: { id: 'call1', video }, title: 'Family call', ice: [], prefs: {},
+          peers: joined.map((j) => people[j]) });
+        for (const j of joined) post(j, { type: 'peer-joined', peer: me });
+        joined.push(i);
+      } else if (m.type === 'signal') {
+        const to = people.findIndex((p) => p.sessionId === m.to);
+        if (to >= 0) post(to, { type: 'signal', from: people[i].sessionId, fromUser: people[i].username, data: m.data });
+      } else if (m.type === 'chat-send') {
+        for (let j = 0; j < n; j++) post(j, { type: 'chat', from: people[i].username, displayName: people[i].displayName, text: m.text, mine: j === i, at: new Date().toISOString() });
+      } else if (m.type === 'hangup') {
+        joined.splice(joined.indexOf(i), 1);
+        for (const j of joined) post(j, { type: 'peer-left', sessionId: people[i].sessionId });
+      }
+    });
+
+    // Join one at a time, like people answering
+    people.forEach((p, i) => {
+      setTimeout(() => {
+        const f = document.createElement('iframe');
+        f.allow = 'camera; microphone; display-capture; autoplay';
+        f.src = '/src/RingHawk.Desktop/Web/call.html?p=' + i;
+        document.body.appendChild(f);
+        frames[i] = f;
+      }, i * 700);
+    });
+  </script>
+</body>
+</html>

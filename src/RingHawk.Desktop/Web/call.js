@@ -38,6 +38,8 @@ const state = {
   peers: new Map(),     // sessionId → peer
   startedAt: null, ended: false, layout: 'grid', unreadChat: 0,
   audioCtx: null,
+  ready: false,         // camera and mic are set up; until then connection messages wait in `queued`
+  queued: [],
 };
 
 function hash(s) { let h = 0; for (const c of s || '') h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
@@ -102,6 +104,7 @@ function makePeer(info) {
     ...info, pc, polite: state.me.sessionId > info.sessionId, makingOffer: false, ignoreOffer: false,
     pendingCandidates: [], stream: new MediaStream(), dc: null, mic: true, cam: false, hand: false, sharing: false, held: false,
     tile: null, connected: false, level: 0, videoSender: null, audioSender: null,
+    negotiated: false,  // the first offer/answer is done
   };
   state.peers.set(info.sessionId, peer);
 
@@ -118,6 +121,9 @@ function makePeer(info) {
   peer.dc.onmessage = (e) => { try { onPeerData(peer, JSON.parse(e.data)); } catch { /* ignore */ } };
 
   pc.onnegotiationneeded = async () => {
+    // The first connection is always offered by the impolite side, so two first offers never cross (Chrome can
+    // drop the polite side's ICE candidates when it rolls its offer back). After that, either side renegotiates.
+    if (peer.polite && !peer.negotiated) return;
     try {
       peer.makingOffer = true;
       await pc.setLocalDescription();
@@ -129,11 +135,23 @@ function makePeer(info) {
   pc.ontrack = ({ track }) => {
     peer.stream.getTracks().filter((t) => t.kind === track.kind).forEach((t) => peer.stream.removeTrack(t));
     peer.stream.addTrack(track);
-    track.onunmute = () => renderPeer(peer);
-    track.onmute = () => renderPeer(peer);
-    track.onended = () => renderPeer(peer);
+    const redraw = () => { renderPeer(peer); layout(); };
+    track.onunmute = redraw;
+    track.onmute = redraw;
+    track.onended = redraw;
     if (track.kind === 'audio') watchLevel(peer, peer.stream);
-    renderPeer(peer);
+    redraw();
+  };
+  pc.onsignalingstatechange = () => {
+    if (pc.signalingState === 'stable' && pc.remoteDescription && !peer.negotiated) {
+      peer.negotiated = true;
+      // Watchdog: if nothing connects within 6 s of agreeing, restart ICE (once per stall)
+      setTimeout(() => {
+        if (pc.signalingState !== 'closed' && ['new', 'checking', 'failed'].includes(pc.connectionState) && !peer.restarted) {
+          peer.restarted = true; log('no connection yet, restarting ICE'); pc.restartIce();
+        }
+      }, 6000);
+    }
   };
   pc.onconnectionstatechange = () => {
     const s = pc.connectionState;
@@ -151,28 +169,33 @@ function makePeer(info) {
   return peer;
 }
 
-async function onSignal(from, fromUser, data) {
+function onSignal(from, fromUser, data) {
   let peer = state.peers.get(from);
   if (!peer) peer = makePeer({ sessionId: from, username: fromUser, displayName: fromUser });
+  // One connection's messages are handled strictly in order, never overlapping
+  peer.chain = (peer.chain || Promise.resolve()).then(() => applySignal(peer, data)).catch((e) => log('signal failed', e.message));
+  return peer.chain;
+}
+
+async function applySignal(peer, data) {
   const pc = peer.pc;
-  try {
-    if (data.description) {
-      const d = data.description;
-      const collision = d.type === 'offer' && (peer.makingOffer || pc.signalingState !== 'stable');
-      peer.ignoreOffer = !peer.polite && collision;
-      if (peer.ignoreOffer) return;
-      await pc.setRemoteDescription(d);
-      for (const c of peer.pendingCandidates.splice(0)) await pc.addIceCandidate(c).catch(() => {});
-      if (d.type === 'offer') {
-        await pc.setLocalDescription();
-        send('signal', { to: from, data: { description: pc.localDescription.toJSON() } });
-      }
-    } else if (data.candidate) {
-      if (!pc.remoteDescription) { peer.pendingCandidates.push(data.candidate); return; }
-      try { await pc.addIceCandidate(data.candidate); }
-      catch (e) { if (!peer.ignoreOffer) log('candidate failed', e.message); }
+  if (pc.signalingState === 'closed') return;
+  if (data.description) {
+    const d = data.description;
+    const collision = d.type === 'offer' && (peer.makingOffer || pc.signalingState !== 'stable');
+    peer.ignoreOffer = !peer.polite && collision;
+    if (peer.ignoreOffer) return;
+    await pc.setRemoteDescription(d);
+    if (d.type === 'offer') {
+      await pc.setLocalDescription();
+      send('signal', { to: peer.sessionId, data: { description: pc.localDescription.toJSON() } });
     }
-  } catch (e) { log('signal failed', e.message); }
+    for (const c of peer.pendingCandidates.splice(0)) await pc.addIceCandidate(c).catch(() => {});
+  } else if (data.candidate) {
+    if (!pc.remoteDescription) { peer.pendingCandidates.push(data.candidate); return; }
+    try { await pc.addIceCandidate(data.candidate); }
+    catch (e) { if (!peer.ignoreOffer) log('candidate failed', e.message); else peer.pendingCandidates.push(data.candidate); }
+  }
 }
 
 function removePeer(sessionId) {
@@ -563,6 +586,7 @@ const vm = { recorder: null, chunks: [], blob: null, started: 0, timer: null, st
 async function startVoicemailMode(msg) {
   document.body.classList.add('mode-voicemail');
   $('grid').hidden = true; $('voicemail').hidden = false;
+  state.statusText = 'Voicemail'; $('callSub').textContent = 'Voicemail';
   const who = msg.callee || { username: '?', displayName: '?' };
   const a = avatarEl(who, 'xl'); a.id = 'vmAvatar'; $('vmAvatar').replaceWith(a);
   $('vmTitle').textContent = `Leave ${who.displayName || who.username} a voicemail`;
@@ -661,9 +685,10 @@ bridge.on(async (msg) => {
   if (!msg || !msg.type) return;
   switch (msg.type) {
     case 'init': return init(msg);
-    case 'peer-joined': if (state.mode === 'call' && !state.ended && msg.peer.sessionId !== state.me.sessionId) makePeer(msg.peer); return;
-    case 'peer-left': return removePeer(msg.sessionId);
-    case 'signal': if (state.mode === 'call' && !state.ended) await onSignal(msg.from, msg.fromUser, msg.data); return;
+    case 'peer-joined': case 'peer-left': case 'signal':
+      // Connections start only once our own camera and mic are ready, so our tracks are in the first offer/answer
+      if (!state.ready) { state.queued.push(msg); return; }
+      return handlePeerMessage(msg);
     case 'chat': return addChat(msg);
     case 'status': state.statusText = msg.text; updateHeader(); return;
     case 'title': $('callTitle').textContent = msg.title; document.title = msg.title; return;
@@ -673,6 +698,13 @@ bridge.on(async (msg) => {
     case 'voicemail-sent': $('vmSend').textContent = 'Sent'; return;
   }
 });
+
+async function handlePeerMessage(msg) {
+  if (state.mode !== 'call' || state.ended) return;
+  if (msg.type === 'peer-joined') { if (msg.peer.sessionId !== state.me.sessionId) makePeer(msg.peer); }
+  else if (msg.type === 'peer-left') removePeer(msg.sessionId);
+  else if (msg.type === 'signal') await onSignal(msg.from, msg.fromUser, msg.data);
+}
 
 async function init(msg) {
   state.mode = msg.mode || 'call';
@@ -695,6 +727,8 @@ async function init(msg) {
   if (m) { watchLevel(state, new MediaStream([m])); state.selfAnalyser = state.analyser; }
   renderSelf();
   for (const p of msg.peers || []) if (p.sessionId !== state.me.sessionId) makePeer(p);
+  state.ready = true;
+  for (const q of state.queued.splice(0)) await handlePeerMessage(q);
   layout(); setButtons(); updateHeader();
   refreshDeviceMenus();
   navigator.mediaDevices.addEventListener?.('devicechange', refreshDeviceMenus);
