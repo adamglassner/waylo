@@ -106,7 +106,7 @@ public sealed class ContactsView : RingPage
     {
         var u = c.User;
         string sub = string.IsNullOrEmpty(u.StatusMessage) ? Ui.LastSeen(u) : $"{Ui.LastSeen(u)} · {u.StatusMessage}";
-        var more = Ui.IconButton("\uE712", "More", (s, _) => Ui.ShowMenu((FrameworkElement)s, Ui.Menu(
+        var more = Ui.IconButton("\uE712", "More", (s, ev) => Ui.ShowMenu((FrameworkElement)s, Ui.Menu(
             (c.Favorite ? "Remove from favorites" : "Add to favorites", () => _ = Ui.Try(async () => { await C.Api!.SetFavoriteAsync(u.Username, !c.Favorite); await C.RefreshContactsAsync(); })),
             ("Remove from contacts…", () => _ = RemoveAsync(u)),
             ($"Block {RingClient.FirstName(u.DisplayName)}…", () => _ = BlockAsync(u)))));

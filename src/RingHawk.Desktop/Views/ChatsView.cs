@@ -294,7 +294,7 @@ public sealed class ConversationPane : UserControl
         DockPanel.SetDock(attach, Dock.Left);
         attach.VerticalAlignment = VerticalAlignment.Bottom;
         boxRow.Children.Add(attach);
-        var emoji = Ui.IconButton("\uE76E", "Emoji", (s, _) => EmojiMenu((FrameworkElement)s));
+        var emoji = Ui.IconButton("\uE76E", "Emoji", (s, ev) => EmojiMenu((FrameworkElement)s));
         DockPanel.SetDock(emoji, Dock.Left);
         emoji.VerticalAlignment = VerticalAlignment.Bottom;
         boxRow.Children.Add(emoji);
@@ -361,7 +361,7 @@ public sealed class ConversationPane : UserControl
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         buttons.Children.Add(Ui.IconButton("\uE717", "Voice call", (_, _) => _ = Ui.Try(() => CallManager.StartAsync(Conv, false))));
         buttons.Children.Add(Ui.IconButton("\uE714", "Video call", (_, _) => _ = Ui.Try(() => CallManager.StartAsync(Conv, true))));
-        var more = Ui.IconButton("\uE712", "More", (s, _) => Ui.ShowMenu((FrameworkElement)s, MoreMenu()));
+        var more = Ui.IconButton("\uE712", "More", (s, ev) => Ui.ShowMenu((FrameworkElement)s, MoreMenu()));
         buttons.Children.Add(more);
         DockPanel.SetDock(buttons, Dock.Right);
         _header.Children.Add(buttons);

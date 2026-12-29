@@ -90,7 +90,7 @@ public sealed class MeetingsView : RingPage
             bool soon = m.StartsAt - DateTime.UtcNow < TimeSpan.FromMinutes(15);
             actions.Children.Add(Ui.Button(live ? "Join now" : soon ? "Start" : "Join", (_, _) => _ = JoinAsync(m), live || soon ? "PrimaryButton" : "GhostButton", "\uE714"));
         }
-        var more = Ui.IconButton("\uE712", "More", (s, _) =>
+        var more = Ui.IconButton("\uE712", "More", (s, ev) =>
         {
             var items = new List<(string, Action?)>
             {
