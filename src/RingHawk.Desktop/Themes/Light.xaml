@@ -41,6 +41,8 @@
     <SolidColorBrush x:Key="Brush.Busy" Color="#D64545" />
     <SolidColorBrush x:Key="Brush.Offline" Color="#9AA6B8" />
 
+    <SolidColorBrush x:Key="Brush.Danger" Color="#C02E2E" />
+    <SolidColorBrush x:Key="Brush.DangerSoft" Color="#FBE9E9" />
     <SolidColorBrush x:Key="Brush.ToastBg" Color="#141B26" />
     <SolidColorBrush x:Key="Brush.ToastText" Color="#FFFFFF" />
 </ResourceDictionary>

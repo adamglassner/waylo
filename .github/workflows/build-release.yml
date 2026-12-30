@@ -6,7 +6,7 @@ name: Build, test and release
 #   The Bytehawk Studio Launcher reads this repo's latest release to install and update RingHawk.
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     tags: ['v*.*.*']
   pull_request:
   workflow_dispatch:
@@ -65,16 +65,37 @@ jobs:
             exit 1
           }
 
-      - name: Self-test (every page in both themes, navigation)
+      - name: 'Self-test (every page in both themes, then signed in: contacts, E2E chat, photo, voicemail, meeting, a call in WebView2)'
         shell: pwsh
         run: |
+          # A RingHawk Server for the signed-in checks (started in this step so it keeps running while they do)
+          dotnet build server/RingHawk.Server/RingHawk.Server.csproj -c Release -v q -nologo
+          $data = Join-Path $env:RUNNER_TEMP 'rh-server-data'
+          New-Item -ItemType Directory -Force $data | Out-Null
+          $env:RH_DATA = $data; $env:RH_PORT = '8590'; $env:RH_ADMIN_USERNAME = 'ciadmin'; $env:RH_ADMIN_PASSWORD = 'ci-admin-password-1'
+          $dll = Get-ChildItem server/RingHawk.Server/bin/Release -Recurse -Filter RingHawkServer.dll | Select-Object -First 1
+          Start-Process dotnet -ArgumentList "`"$($dll.FullName)`"" -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'server.log') -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'server.err')
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) { try { Invoke-RestMethod http://localhost:8590/api/v1/info | Out-Null; $ok = $true; break } catch { Start-Sleep 1 } }
+          if (-not $ok) { Get-Content (Join-Path $env:RUNNER_TEMP 'server.err') -ErrorAction SilentlyContinue; throw 'Server did not start' }
+          $s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+          $h = @{ 'X-RingHawk' = 'admin' }
+          Invoke-RestMethod http://localhost:8590/admin/api/login -Method Post -WebSession $s -Headers $h -ContentType 'application/json' -Body '{"username":"ciadmin","password":"ci-admin-password-1"}' | Out-Null
+          $codes = 1..2 | ForEach-Object { (Invoke-RestMethod http://localhost:8590/admin/api/invites -Method Post -WebSession $s -Headers $h -ContentType 'application/json' -Body '{"uses":1,"days":1}').code }
+          $invites = $codes -join ','
+
           $out = Join-Path $env:RUNNER_TEMP 'selftest.txt'
-          $p = Start-Process dist/RingHawk.exe -ArgumentList '--self-test', "`"$out`"" -PassThru
-          if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; throw 'Self-test timed out' }
+          $p = Start-Process dist/RingHawk.exe -ArgumentList '--self-test', "`"$out`"", '--test-server', 'http://localhost:8590', '--test-invites', $invites -PassThru
+          if (-not $p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force; throw 'Self-test timed out' }
           if (Test-Path $out) { Get-Content $out | Tee-Object -Variable lines | Write-Host } else { $lines = @('(no output file)') }
           "## Self-test`n``````n$($lines -join "`n")`n``````" >> $env:GITHUB_STEP_SUMMARY
           foreach ($l in $lines | Where-Object { $_ -like 'FAIL*' }) { Write-Host "::error::$(($l -replace '%','%25') -replace '\r?\n',' ')" }
-          if ($p.ExitCode -ne 0) { throw "Self-test failed ($($p.ExitCode) failures)" }
+          if ($p.ExitCode -ne 0) {
+            Write-Host '--- server log (last lines)'
+            Get-Content (Join-Path $env:RUNNER_TEMP 'server.log') -Tail 40 -ErrorAction SilentlyContinue
+            Get-Content (Join-Path $env:RUNNER_TEMP 'server.err') -Tail 40 -ErrorAction SilentlyContinue
+            throw "Self-test failed ($($p.ExitCode) failures)"
+          }
 
       - name: Installer test (silent install like the launcher, run, uninstall)
         shell: pwsh
@@ -140,7 +161,7 @@ jobs:
           make_latest: true
           name: RingHawk ${{ steps.ver.outputs.version }}
           body: |
-            RingHawk ${{ steps.ver.outputs.version }} for Windows 10/11 (x64). Early preview: every section is in place and marked coming soon.
+            RingHawk ${{ steps.ver.outputs.version }} for Windows 10/11 (x64): end-to-end encrypted chat, voice and video calls, group calls, meetings and voicemail with your family and friends. Needs a RingHawk Server (see the server-v releases).
 
             - **RingHawk-${{ steps.ver.outputs.version }}-Setup.exe**: installer (Start Menu + optional desktop shortcut, uninstaller). Installs for just you by default, no administrator needed.
             - **RingHawk-${{ steps.ver.outputs.version }}-win-x64.zip**: portable. Unzip and run `RingHawk.exe`. No install or .NET needed.

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared by RingHawk Server, its tests and the Windows app: end-to-end encryption, protocol messages, the API client and the live connection. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>RingHawk.Core</RootNamespace>
+  </PropertyGroup>
+</Project>
